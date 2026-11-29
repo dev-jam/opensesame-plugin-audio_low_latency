@@ -116,6 +116,10 @@ TIMESTAMP = 0
 PAUSE_POLL_TIME = 0.001
 # ms that a key check waits for a key during playback or recording
 KEY_TIMEOUT = 1
+# Seconds before the end of a background delay from which the thread
+# busy-waits: time.sleep() can end later than asked (Linux: about 0.1 ms;
+# Windows with Python 3.10: in steps of the timer resolution, 1 ms or more)
+SLEEP_MARGIN = 0.002
 
 
 class AudioLowLatencyItem(Item):
@@ -395,8 +399,12 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         if self.background:
             # clock.sleep() needs pyglet.app in the thread under Windows
             target_time = time.perf_counter() + (ms / 1000.0)
-            while time.perf_counter() < target_time:
-                time.sleep(0.001)
+            while True:
+                rest = target_time - time.perf_counter()
+                if rest <= 0:
+                    break
+                if rest > SLEEP_MARGIN:
+                    time.sleep(rest - SLEEP_MARGIN)
         else:
             self.clock.sleep(ms)
 

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - fixed: the same lock made the delay of the bg_start items end late, at the end of the clock.sleep() that the main thread was in (a delay of 50 ms: 60-70 ms with items of 20 ms), and time_stimulus_offset_[item_name] up to 20 ms late
 - added: the protection of the background items is shared with opensesame-plugin-radboudbox 7.1.2 and later: when a background playback or recording and a background button collection run at the same time, it stays until the last of them ends
 - changed: audio_low_latency_play_bg_start goes on to the next item when its thread has written the first period of the sound, audio_low_latency_record_bg_start when its thread is about to read the first period (with a delay: when the delay starts). Before, the next item started as soon as the thread was started, and the main thread could keep the thread from writing (or reading) until the end of an item with a duration; measured, this happened rarely (in a few % of the trials at most, 1-11 ms), because the thread is usually at its first write within 0.4 ms. The next item now starts about 0.4 ms later
+- fixed: the delay of the bg_start items (and their wait at the end of a resumed playback) ended up to about 1 ms late (median 0.6 ms on Linux; on Windows with Python 3.10 possibly more): it slept in steps of 1 ms until the delay had passed. It now sleeps until 2 ms before the end and waits the rest
 
 ## [14.1.0] - 2026-11-22
 
