@@ -346,6 +346,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             # The previous thread was not joined by a wait or stop item (it
             # has ended, the device is unlocked): raise its error
             self._join_thread()
+        self._started = threading.Event()
         thread = threading.Thread(target=self._run_thread, args=(target,) + args)
         self._set('thread', thread)
         self._set('locked', 1)
@@ -357,6 +358,15 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # timestamps: see background_timing.py
         start_background_timing(self.experiment, f'audio_low_latency_{self.kind}')
         thread.start()
+        # The next item starts only when the thread has written the first
+        # period (play) or is about to read it (record), or waits for its
+        # delay: so the main thread can't keep it from starting
+        self._started.wait()
+
+    def _set_started(self):
+        """Lets the start item go on (background items only)."""
+        if self.background:
+            self._started.set()
 
     def _run_thread(self, target, *args):
         # An exception in a thread is only printed: store it, the wait or
@@ -370,6 +380,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             if self.experiment.running:
                 self._set('thread_error', e)
         finally:
+            # Also after an error before the start
+            self._set_started()
             # Only here, at the very end: a next start item starts its thread
             # as soon as it sees the unlock
             self._show_message('Unlocking thread')
