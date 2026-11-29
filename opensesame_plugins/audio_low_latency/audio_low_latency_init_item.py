@@ -27,6 +27,7 @@ import math
 import os
 import re
 import sys
+from importlib.metadata import PackageNotFoundError, version
 
 # Only used to stop the pygame mixer before the audio device is opened. A
 # mixer can only be running when pygame is installed, so pygame is optional;
@@ -43,6 +44,12 @@ from .background_timing import end_background_timing
 from .audio_low_latency_item import AudioLowLatencyItem, ALL_HOST_APIS, PYALSAAUDIO, PYAUDIO, SOUNDDEVICE, WASAPI
 
 MODULES_ENABLED = ['alsaaudio', 'sounddevice']
+# Versions of opensesame-plugin-radboudbox that protect the timing of their
+# background items as this plugin does, but don't share the protection
+# (see background_timing.py), and the item types of its background items
+RADBOUDBOX_UNSHARED_TIMING = ('7.1.0', '7.1.1')
+RADBOUDBOX_BG_TYPES = ('radboudbox_collect_buttons_bg_start',
+                       'radboudbox_get_buttons_start')
 # Seconds to wait for a background thread to stop at the end of the experiment
 THREAD_STOP_TIMEOUT = 10
 SOUNDDEVICE_FORMATS = {8: 'uint8', 16: 'int16', 24: 'int24', 32: 'int32'}
@@ -164,6 +171,7 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
         self._init_var()
 
         if self.dummy_mode == 'no':
+            self._check_radboudbox()
             self._show_message(f'\nChosen {self._activity} parameters:\n')
             self._show_message(f'Module: {self.module}')
             self._show_message(f'Device: {self.device_name}')
@@ -221,6 +229,28 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             self._show_message('Dummy mode enabled, run phase')
         else:
             raise OSException(f'Dummy mode should be yes or no, not {self.dummy_mode}')
+
+    def _check_radboudbox(self):
+        """Warns when the experiment has a background item of a radboudbox
+        version that doesn't share the timing protection: when a background
+        collection and a background playback or recording run at the same
+        time, the one that ends first would take the protection away from
+        the other.
+        """
+        if not any(getattr(item, 'item_type', None) in RADBOUDBOX_BG_TYPES
+                   for item in self.experiment.items.values()):
+            return
+        try:
+            radboudbox_version = version('opensesame-plugin-radboudbox')
+        except PackageNotFoundError:
+            return
+        if radboudbox_version in RADBOUDBOX_UNSHARED_TIMING:
+            oslogger.warning(
+                f'opensesame-plugin-radboudbox {radboudbox_version} does not share the '
+                f'timing protection of background items with this plugin: when a background '
+                f'button collection and a background {self._activity} run at the same time, '
+                f'the one that ends first takes it away from the other (late timestamps, '
+                f'underruns). Update opensesame-plugin-radboudbox to 7.1.2 or later')
 
     def _find_device(self):
         """Returns the library's index of the chosen device. SoundDevice:
