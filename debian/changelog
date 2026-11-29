@@ -1,3 +1,9 @@
+opensesame-plugin-audio-low-latency (14.2.0-1) trixie; urgency=medium
+
+  * New upstream release.
+
+ -- Bob Rosbag <debian@bobrosbag.nl>  Sun, 29 Nov 2026 20:17:40 +0100
+
 opensesame-plugin-audio-low-latency (14.1.0-1) trixie; urgency=medium
 
   * New upstream release.
