@@ -22,12 +22,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 __author__ = "Bob Rosbag"
 __license__ = "GPL-3.0-or-later"
 
+import time
 import wave
 
 from libopensesame.exceptions import OSException
 from libopensesame.oslogging import oslogger
 
-from .audio_low_latency_item import AudioLowLatencyStreamItem, PYALSAAUDIO, TIMESTAMP
+from .audio_low_latency_item import AudioLowLatencyStreamItem, PAUSE_POLL_TIME, PYALSAAUDIO, TIMESTAMP
 
 # Fill the last period with silence, so every write is a whole period
 PADDING = True
@@ -156,6 +157,35 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
             self._set_xruns('dummy mode')
             self._show_message('Dummy mode enabled, NOT playing audio')
 
+    def _check_keys_until_end(self, stream, sound_end):
+        """Checks the stop and pause/resume keys while ALSA plays the
+        periods that are still queued after the last write (PyAlsaAudio): a
+        stop key ends the wait (as during the sound), a pause key pauses the
+        stream. Returns the
+        end of the queued audio (ms after the start, pauses included) and
+        the time paused (ms).
+        """
+        pause_duration = 0
+        while True:
+            end = min(sound_end, self.duration) if self.duration_check else sound_end
+            if self.clock.time() - self.start_time >= end:
+                break
+            # get_key() with a timeout busy-waits (legacy backend)
+            self._check_keys(timeout=0)
+            if self._flag('continue') == 0:
+                self._show_message('Stopped audio playback')
+                break
+            if self._paused():
+                pause_time = self._wait_while_paused(stream, drop_on_duration=True)
+                pause_duration += pause_time
+                sound_end += pause_time
+                if self.dropped:
+                    break
+            # The Windows key reader sleeps itself
+            elif self._win_keyboard is None:
+                time.sleep(PAUSE_POLL_TIME)
+        return sound_end, pause_duration
+
     def _play(self, stream, wav_file, chunk, delay, wav_data=None):
         period = 0
         pause_duration = 0
@@ -247,6 +277,12 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
             if self._flag('continue') == 0 or self.duration_exceeded:
                 self._show_message('Stopped audio playback')
                 break
+
+        if self.module == PYALSAAUDIO and self._keylist and not self.dropped and \
+                self._flag('continue') == 1 and not self.duration_exceeded:
+            # ALSA still plays the queued periods (up to a buffer)
+            sound_end, pause_time = self._check_keys_until_end(stream, sound_end)
+            pause_duration += pause_time
 
         duration_processing_audio = int(round(self.clock.time() - self.start_time - pause_duration))
 
