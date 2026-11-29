@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [14.2.1] - 2026-11-29
 
 - fixed: with PyAlsaAudio, the stop and pause/resume keys of audio_low_latency_play_fg and _play_bg_start were not checked while the last periods of the sound played (up to one buffer, e.g. 93 ms with 4 periods of 1024 frames at 44.1 kHz): a key pressed then did nothing, was not logged, and stayed in the queue for the next keyboard item (measured: 11 of 40 stop keys in a 300 ms sound). They are now checked until the sound has played; a pause key pauses it, a stop key ends it as during the sound
 - fixed: with garbage collection disabled (the default), OpenSesame collects garbage at the end of every sequence run, and that full collection holds Python's lock (the GIL) for about 20 ms (measured: 22 ms median, up to 37 ms): with a loop or sequence that ends during a background playback or recording, the thread still came late (measured with periods of 256 frames x 2: about 19 underruns per second of sound with a loop of sketchpads of 20 ms, and a delay of 50 ms ending at 50-70 ms). While a background item runs, that collection now only collects the youngest objects (at most about 1 ms; then no underruns and 50 ms); after the last background item has ended the next sequence collects fully again. Shared with opensesame-plugin-radboudbox 7.1.3 and later
@@ -276,7 +276,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.0...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.1...HEAD
+[14.2.1]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.0...14.2.1
 [14.2.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...14.2.0
 [14.1.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.0.0...14.1.0
 [14.0.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/13.1.4...14.0.0
