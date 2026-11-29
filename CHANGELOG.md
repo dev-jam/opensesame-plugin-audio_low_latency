@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: with PyAlsaAudio, the stop and pause/resume keys of audio_low_latency_play_fg and _play_bg_start were not checked while the last periods of the sound played (up to one buffer, e.g. 93 ms with 4 periods of 1024 frames at 44.1 kHz): a key pressed then did nothing, was not logged, and stayed in the queue for the next keyboard item (measured: 11 of 40 stop keys in a 300 ms sound). They are now checked until the sound has played; a pause key pauses it, a stop key ends it as during the sound
+
 ## [14.2.0] - 2026-11-29
 
 - fixed: with the legacy backend, audio_low_latency_play_bg_start and audio_low_latency_record_bg_start could have buffer underruns or overruns while a sketchpad or another item with a duration ran, because pygame's delay keeps Python's lock (the GIL) in its busy wait (the whole duration below 24 ms, the last 2-13 ms above it), and the thread needs the GIL to write or read the next period: measured with periods of 256 frames x 2 (44.1 kHz), about 13 underruns or overruns per 300 ms during sketchpads of 20 ms, and some during items of 5 ms. While a background playback or recording runs (from its bg_start item to its bg_wait or bg_stop item, or the end of the experiment), Python's switch interval is now 0.1 ms (5 ms by default), and with the legacy backend OpenSesame's clock.sleep() is replaced by one with the same timing whose busy wait lets the thread in
