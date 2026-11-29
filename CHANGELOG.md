@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: with the legacy backend, audio_low_latency_play_bg_start and audio_low_latency_record_bg_start could have buffer underruns or overruns while a sketchpad or another item with a duration ran, because pygame's delay keeps Python's lock (the GIL) in its busy wait (the whole duration below 24 ms, the last 2-13 ms above it), and the thread needs the GIL to write or read the next period: measured with periods of 256 frames x 2 (44.1 kHz), about 13 underruns or overruns per 300 ms during sketchpads of 20 ms, and some during items of 5 ms. While a background playback or recording runs (from its bg_start item to its bg_wait or bg_stop item, or the end of the experiment), Python's switch interval is now 0.1 ms (5 ms by default), and with the legacy backend OpenSesame's clock.sleep() is replaced by one with the same timing whose busy wait lets the thread in
+- fixed: the same lock made the delay of the bg_start items end late, at the end of the clock.sleep() that the main thread was in (a delay of 50 ms: 60-70 ms with items of 20 ms), and time_stimulus_offset_[item_name] up to 20 ms late
+- added: the protection of the background items is shared with opensesame-plugin-radboudbox 7.1.2 and later: when a background playback or recording and a background button collection run at the same time, it stays until the last of them ends
+
 ## [14.1.0] - 2026-11-22
 
 - changed: pygame is no longer a requirement: the init items only use it to stop the pygame mixer before they open the audio device, and that mixer can only be running when pygame is installed. Without pygame the plug-in now loads and the init items skip that step (before: the plug-in did not load). With pygame-ce, which provides the same module, the mixer is stopped as with pygame. Installing the plug-in no longer installs pygame

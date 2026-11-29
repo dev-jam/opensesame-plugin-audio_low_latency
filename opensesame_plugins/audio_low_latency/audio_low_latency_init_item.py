@@ -39,6 +39,7 @@ except ImportError:
 from libopensesame.exceptions import OSException
 from libopensesame.oslogging import oslogger
 
+from .background_timing import end_background_timing
 from .audio_low_latency_item import AudioLowLatencyItem, ALL_HOST_APIS, PYALSAAUDIO, PYAUDIO, SOUNDDEVICE, WASAPI
 
 MODULES_ENABLED = ['alsaaudio', 'sounddevice']
@@ -547,6 +548,7 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             thread.join(THREAD_STOP_TIMEOUT)
             if thread.is_alive():
                 oslogger.warning(f'background audio {self._activity} did not stop')
+        end_background_timing(self.experiment, f'audio_low_latency_{self.kind}')
         # An error that no wait or stop item has raised (e.g. it was skipped)
         error = self._get('thread_error', None)
         if error is not None:
