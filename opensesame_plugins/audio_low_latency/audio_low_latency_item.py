@@ -48,6 +48,11 @@ Inline scripts may use these attributes: keep their names and types.
   records without end: infinite duration and no stop key, else 0).
 - start, stop, wait, pause and resume: True when that item has been prepared,
   so that the items can check that the others exist.
+- While a background thread runs (from its start item until its wait or
+  stop item, or the end of the experiment), the timing protection of
+  background_timing.py, with the holder audio_low_latency_<kind>; its
+  shared state, experiment.background_timing_holders, _saved_switch_interval
+  and _sleep, is described there.
 
 Variables for the log file (experiment.var), also for inline scripts:
 - Set by the init item: audio_low_latency_<kind>_<name> with name module,
@@ -90,6 +95,7 @@ from libopensesame.exceptions import OSException
 from libopensesame.oslogging import oslogger
 from openexp.keyboard import Keyboard
 
+from .background_timing import end_background_timing, start_background_timing
 from .win_keyboard import WinKeyboard
 
 PYALSAAUDIO = 'PyAlsaAudio (Linux only)'
@@ -110,6 +116,10 @@ TIMESTAMP = 0
 PAUSE_POLL_TIME = 0.001
 # ms that a key check waits for a key during playback or recording
 KEY_TIMEOUT = 1
+# Seconds before the end of a background delay from which the thread
+# busy-waits: time.sleep() can end later than asked (Linux: about 0.1 ms;
+# Windows with Python 3.10: in steps of the timer resolution, 1 ms or more)
+SLEEP_MARGIN = 0.002
 
 
 class AudioLowLatencyItem(Item):
@@ -148,6 +158,7 @@ class AudioLowLatencyItem(Item):
     def _join_thread(self):
         self._get('thread').join()
         self._set('thread_running', 0)
+        end_background_timing(self.experiment, f'audio_low_latency_{self.kind}')
         error = self._get('thread_error')
         if error is not None:
             self._set('thread_error', None)
@@ -339,6 +350,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             # The previous thread was not joined by a wait or stop item (it
             # has ended, the device is unlocked): raise its error
             self._join_thread()
+        self._started = threading.Event()
         thread = threading.Thread(target=self._run_thread, args=(target,) + args)
         self._set('thread', thread)
         self._set('locked', 1)
@@ -346,7 +358,19 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         self._set('continue', 1)
         self._set('execute_pause', 0)
         self._set('thread_running', 1)
+        # The thread needs the GIL to write or read in time and to take its
+        # timestamps: see background_timing.py
+        start_background_timing(self.experiment, f'audio_low_latency_{self.kind}')
         thread.start()
+        # The next item starts only when the thread has written the first
+        # period (play) or is about to read it (record), or waits for its
+        # delay: so the main thread can't keep it from starting
+        self._started.wait()
+
+    def _set_started(self):
+        """Lets the start item go on (background items only)."""
+        if self.background:
+            self._started.set()
 
     def _run_thread(self, target, *args):
         # An exception in a thread is only printed: store it, the wait or
@@ -360,6 +384,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             if self.experiment.running:
                 self._set('thread_error', e)
         finally:
+            # Also after an error before the start
+            self._set_started()
             # Only here, at the very end: a next start item starts its thread
             # as soon as it sees the unlock
             self._show_message('Unlocking thread')
@@ -373,8 +399,12 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         if self.background:
             # clock.sleep() needs pyglet.app in the thread under Windows
             target_time = time.perf_counter() + (ms / 1000.0)
-            while time.perf_counter() < target_time:
-                time.sleep(0.001)
+            while True:
+                rest = target_time - time.perf_counter()
+                if rest <= 0:
+                    break
+                if rest > SLEEP_MARGIN:
+                    time.sleep(rest - SLEEP_MARGIN)
         else:
             self.clock.sleep(ms)
 

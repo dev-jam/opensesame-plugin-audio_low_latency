@@ -181,6 +181,7 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
         if self.delay_check:
             if delay >= 1:
                 self._show_message(f"Delaying audio playback for {delay} ms")
+                self._set_started()
                 self._sleep(delay)
                 self._show_message('Delay done')
         self.start_time = self._set_stimulus_onset()
@@ -195,6 +196,8 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
         while len(data) > 0:
 
             result = stream.write(data)
+            if period == 0:
+                self._set_started()
             sound_end = chunk_end
             # PyAlsaAudio returns -EPIPE after an underrun: this period was not played
             if self.module == PYALSAAUDIO and result < 0:

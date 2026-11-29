@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [14.2.0] - 2026-11-29
+
+- fixed: with the legacy backend, audio_low_latency_play_bg_start and audio_low_latency_record_bg_start could have buffer underruns or overruns while a sketchpad or another item with a duration ran, because pygame's delay keeps Python's lock (the GIL) in its busy wait (the whole duration below 24 ms, the last 2-13 ms above it), and the thread needs the GIL to write or read the next period: measured with periods of 256 frames x 2 (44.1 kHz), about 13 underruns or overruns per 300 ms during sketchpads of 20 ms, and some during items of 5 ms. While a background playback or recording runs (from its bg_start item to its bg_wait or bg_stop item, or the end of the experiment), Python's switch interval is now 0.1 ms (5 ms by default), and with the legacy backend OpenSesame's clock.sleep() is replaced by one with the same timing whose busy wait lets the thread in
+- fixed: the same lock made the delay of the bg_start items end late, at the end of the clock.sleep() that the main thread was in (a delay of 50 ms: 60-70 ms with items of 20 ms), and time_stimulus_offset_[item_name] up to 20 ms late
+- added: the protection of the background items is shared with opensesame-plugin-radboudbox 7.1.2 and later: when a background playback or recording and a background button collection run at the same time, it stays until the last of them ends
+- changed: audio_low_latency_play_bg_start goes on to the next item when its thread has written the first period of the sound, audio_low_latency_record_bg_start when its thread is about to read the first period (with a delay: when the delay starts). Before, the next item started as soon as the thread was started, and the main thread could keep the thread from writing (or reading) until the end of an item with a duration; measured, this happened rarely (in a few % of the trials at most, 1-11 ms), because the thread is usually at its first write within 0.4 ms. The next item now starts about 0.4 ms later
+- fixed: the delay of the bg_start items (and their wait at the end of a resumed playback) ended up to about 1 ms late (median 0.6 ms on Linux; on Windows with Python 3.10 possibly more): it slept in steps of 1 ms until the delay had passed. It now sleeps until 2 ms before the end and waits the rest
+- added: the init items warn when the experiment has a background item of opensesame-plugin-radboudbox 7.1.0 or 7.1.1, which protect their timing in the same way but don't share it: the one that ends first takes the protection away from the other. Not in dummy mode
+- readme: what the delay of the play and record items is for (a sound after a visual stimulus while the next items run), and the timing of the background items
+
 ## [14.1.0] - 2026-11-22
 
 - changed: pygame is no longer a requirement: the init items only use it to stop the pygame mixer before they open the audio device, and that mixer can only be running when pygame is installed. Without pygame the plug-in now loads and the init items skip that step (before: the plug-in did not load). With pygame-ce, which provides the same module, the mixer is stopped as with pygame. Installing the plug-in no longer installs pygame
@@ -259,7 +269,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.0...HEAD
+[14.2.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...14.2.0
 [14.1.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.0.0...14.1.0
 [14.0.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/13.1.4...14.0.0
 [13.1.4]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/13.1.3...13.1.4
