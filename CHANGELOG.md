@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [14.2.0] - 2026-11-29
 
 - fixed: with the legacy backend, audio_low_latency_play_bg_start and audio_low_latency_record_bg_start could have buffer underruns or overruns while a sketchpad or another item with a duration ran, because pygame's delay keeps Python's lock (the GIL) in its busy wait (the whole duration below 24 ms, the last 2-13 ms above it), and the thread needs the GIL to write or read the next period: measured with periods of 256 frames x 2 (44.1 kHz), about 13 underruns or overruns per 300 ms during sketchpads of 20 ms, and some during items of 5 ms. While a background playback or recording runs (from its bg_start item to its bg_wait or bg_stop item, or the end of the experiment), Python's switch interval is now 0.1 ms (5 ms by default), and with the legacy backend OpenSesame's clock.sleep() is replaced by one with the same timing whose busy wait lets the thread in
 - fixed: the same lock made the delay of the bg_start items end late, at the end of the clock.sleep() that the main thread was in (a delay of 50 ms: 60-70 ms with items of 20 ms), and time_stimulus_offset_[item_name] up to 20 ms late
@@ -269,7 +269,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.0...HEAD
+[14.2.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...14.2.0
 [14.1.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.0.0...14.1.0
 [14.0.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/13.1.4...14.0.0
 [13.1.4]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/13.1.3...13.1.4
