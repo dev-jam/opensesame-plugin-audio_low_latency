@@ -163,7 +163,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             self._show_message('Initializing audio recording')
             args = (self.device, self.wav_file, self.period_size, delay_start, self.delay_stop)
             if self.background:
-                self._start_thread(self._record, args)
+                self._start_thread('_record', args)
             else:
                 self._record(*args)
         else:

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: when the bg_wait, bg_stop, bg_pause or bg_resume item of a background playback or recording came in the next cycle of a loop (after OpenSesame had prepared the bg_start item for that cycle), the running playback or recording took over the settings of the next one, without a message: it ended at the duration of the next cycle (a sound with a duration of 1000 ms stopped at 500 ms), a pause ended at once instead of at the bg_resume item, the stop and pause/resume keys no longer worked, and audio_low_latency_[kind]_start_key_presses and _key_timestamps were emptied before the logger could log them. A playback or recording now keeps the settings it started with. Experiments with the bg_wait or bg_stop item in the same cycle as the bg_start item were not affected
+
 ## [14.2.1] - 2026-11-29
 
 - fixed: with PyAlsaAudio, the stop and pause/resume keys of audio_low_latency_play_fg and _play_bg_start were not checked while the last periods of the sound played (up to one buffer, e.g. 93 ms with 4 periods of 1024 frames at 44.1 kHz): a key pressed then did nothing, was not logged, and stayed in the queue for the next keyboard item (measured: 11 of 40 stop keys in a 300 ms sound). They are now checked until the sound has played; a pause key pauses it, a stop key ends it as during the sound

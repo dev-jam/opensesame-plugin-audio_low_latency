@@ -149,7 +149,7 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
             else:
                 args = (self.device, self.wav_file, self.data_size, delay, self.wav_file_data)
             if self.background:
-                self._start_thread(self._play, args)
+                self._start_thread('_play', args)
             else:
                 self._play(*args)
         else:
