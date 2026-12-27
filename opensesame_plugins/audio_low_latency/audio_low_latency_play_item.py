@@ -186,6 +186,17 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
                 time.sleep(PAUSE_POLL_TIME)
         return sound_end, pause_duration
 
+    def _wait_until_played(self, sound_end):
+        """Waits until the periods that PortAudio still has have been played,
+        as ALSA's drain does: until sound_end (ms after the onset), or until
+        a stop.
+        """
+        while self._flag('continue') == 1:
+            rest = self.start_time + sound_end - self.clock.time()
+            if rest <= 0:
+                break
+            time.sleep(min(rest / 1000, PAUSE_POLL_TIME))
+
     def _play(self, stream, wav_file, chunk, delay, wav_data=None):
         period = 0
         pause_duration = 0
@@ -301,6 +312,7 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
                 self._show_message('Draining ALSA stream')
         elif self.module != PYALSAAUDIO:
             self._write_silence(stream)
+            self._wait_until_played(sound_end)
 
         self._set_stimulus_offset()
 
@@ -317,8 +329,11 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
             # The sound ended before the duration: wait until the duration,
             # pauses included, has passed
             self.experiment.var.wait_to_finish = int(round(self.duration - duration_total_exact))
+        elif self.module != PYALSAAUDIO:
+            # The sound has been played (_wait_until_played())
+            self.experiment.var.wait_to_finish = 0
         else:
-            # Until the end of the sound (PortAudio has no drain)
+            # Until the end of the sound
             self.experiment.var.wait_to_finish = int(round(self.duration - duration_playing_audio))
         # The background item doesn't wait: the next items run meanwhile
         if not self.background and self.experiment.var.wait_to_finish > 0:

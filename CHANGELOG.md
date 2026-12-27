@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: with SoundDevice a playback ended when its last period was written, up to one buffer before the end of the sound: audio_low_latency_play_bg_wait, and audio_low_latency_play_fg with a set duration, went on too early, and time_stimulus_offset_[item_name] was too early (e.g. 90 ms with 4 periods of 1024 frames at 44.1 kHz). They now wait until the sound has been played, as with PyAlsaAudio, so the items after it start later than before. PyAlsaAudio didn't have this and doesn't change
+- fixed: with SoundDevice audio_low_latency_play_fg waited too long after a pause, up to one buffer
+
 ## [14.2.4] - 2026-12-27
 
 - fixed: a logger that ran after a bg_start item but before its playback or recording had started or ended (e.g. during its delay) logged the time_stimulus_onset_[item_name], time_stimulus_offset_[item_name] and number of underruns or overruns of the previous cycle; when that logger was the first to run, these columns were missing from the whole log file. They are now NA until the playback or recording sets them. A logger after the bg_wait or bg_stop item was and is right
