@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
 ## [14.2.5] - 2026-12-27
 
 - fixed: with SoundDevice a playback ended when its last period was written, up to one buffer before the end of the sound: audio_low_latency_play_bg_wait, and audio_low_latency_play_fg with a set duration, went on too early, and time_stimulus_offset_[item_name] was too early (e.g. 90 ms with 4 periods of 1024 frames at 44.1 kHz). They now wait until the sound has been played, as with PyAlsaAudio, so the items after it start later than before. PyAlsaAudio didn't have this and doesn't change
