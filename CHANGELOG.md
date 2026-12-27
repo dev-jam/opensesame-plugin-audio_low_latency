@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [14.2.6] - 2026-12-27
+
+- fixed: a recording in WASAPI exclusive mode missed short parts, without an error: measured with opensesame-plugin-audio_direct, which had the same code, 2.7 ms every 0.28 s with 4 periods of 1024 frames (48 kHz, Realtek). It now reads whole packets of the sound card instead of whole periods, so its duration is rounded to those. With 12 or more periods parts are still missing: see the README
+- added: overruns are counted for a recording in WASAPI exclusive mode, whose small buffer can overflow (before: "unknown", so a missing part went unnoticed)
+
 ## [14.2.5] - 2026-12-27
 
 - fixed: with SoundDevice a playback ended when its last period was written, up to one buffer before the end of the sound: audio_low_latency_play_bg_wait, and audio_low_latency_play_fg with a set duration, went on too early, and time_stimulus_offset_[item_name] was too early (e.g. 90 ms with 4 periods of 1024 frames at 44.1 kHz). They now wait until the sound has been played, as with PyAlsaAudio, so the items after it start later than before. PyAlsaAudio didn't have this and doesn't change
@@ -290,7 +295,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.5...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.6...HEAD
+[14.2.6]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.5...14.2.6
 [14.2.5]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.4...14.2.5
 [14.2.4]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.2...14.2.4
 [14.2.2]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.1...14.2.2

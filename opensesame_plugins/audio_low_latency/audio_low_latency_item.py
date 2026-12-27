@@ -41,7 +41,9 @@ Inline scripts may use these attributes: keep their names and types.
   unusable_device_dict (per module the devices left out: {name: host
   API}); locked and thread_running (0/1); silence_frames (play: the
   frames of silence that the play items write after a sound and at a
-  pause, WASAPI exclusive mode only, else 0).
+  pause, WASAPI exclusive mode only, else 0); read_packets (record: True in
+  WASAPI exclusive mode, else False: read packets instead of periods);
+  packet_buffer_size (buffer_size_actual below).
 - Set by the start item: thread, thread_error (exception of the thread, or
   None), continue and execute_pause (0/1), pause_resume_key (the pause/resume
   keys as entered), reset_key_log (True when the next thread has to reset
@@ -79,8 +81,9 @@ Variables for the log file (experiment.var), also for inline scripts:
 - Set by the play and play start items:
   audio_low_latency_play_underruns_<item name>, by the record and record
   start items audio_low_latency_record_overruns_<item name>: the number of
-  buffer underruns or overruns (PyAlsaAudio), 'unknown' (SoundDevice) or
-  'dummy mode'; set when the playback or recording ends.
+  buffer underruns or overruns (PyAlsaAudio, and record in WASAPI
+  exclusive mode), 'unknown' (other SoundDevice) or 'dummy mode'; set when
+  the playback or recording ends.
 - Set by the play and play start items: wav_duration (ms) and
   wait_to_finish (ms, not in dummy mode); one variable for all these items.
 """
@@ -173,13 +176,20 @@ class AudioLowLatencyItem(Item):
 
     def _set_xruns(self, value):
         """Logs the buffer underruns (play) or overruns (record) of this
-        item: a number (PyAlsaAudio), 'unknown' (SoundDevice) or 'dummy
-        mode'. PortAudio's reports can't be counted per item: WASAPI
+        item: a number (_counts_xruns()), 'unknown' (other SoundDevice) or
+        'dummy mode'. PortAudio's reports can't be counted per item: WASAPI
         doesn't report them for blocking streams, and ALSA reports them one
         write late, also those of the idle stream between two sounds.
         """
         xruns = 'underruns' if self.kind == 'play' else 'overruns'
         self.experiment.var.set(f'audio_low_latency_{self.kind}_{xruns}_{self.name}', value)
+
+    def _counts_xruns(self):
+        """PyAlsaAudio, and a recording in WASAPI exclusive mode when the size
+        of its buffer is known.
+        """
+        return self.module == PYALSAAUDIO or (
+            self._get('read_packets', False) and isinstance(self._get('packet_buffer_size', 'unknown'), int))
 
     def _set_stimulus_onset(self):
         timestamp = self.clock.time()
@@ -450,7 +460,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             if self._flag('continue') == 0:
                 self._show_message(f'Stopped audio {self._activity} during the delay')
                 self._clear_log_variables()
-                self._set_xruns(0 if self.module == PYALSAAUDIO else 'unknown')
+                self._set_xruns(0 if self._counts_xruns() else 'unknown')
                 return False
             if rest <= 0:
                 return True
