@@ -44,7 +44,8 @@ Inline scripts may use these attributes: keep their names and types.
   pause, WASAPI exclusive mode only, else 0).
 - Set by the start item: thread, thread_error (exception of the thread, or
   None), continue and execute_pause (0/1), pause_resume_key (the pause/resume
-  keys as entered); the record start item also sets infinite (1 when it
+  keys as entered), reset_key_log (True when the next thread has to reset
+  the logged keys); the record start item also sets infinite (1 when it
   records without end: infinite duration and no stop key, else 0).
 - start, stop, wait, pause and resume: True when that item has been prepared,
   so that the items can check that the others exist.
@@ -86,6 +87,7 @@ Variables for the log file (experiment.var), also for inline scripts:
 __author__ = "Bob Rosbag"
 __license__ = "GPL-3.0-or-later"
 
+import copy
 import os
 import threading
 import time
@@ -267,10 +269,16 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         self.pause_resume = self.var.pause_resume
         self.stop = self.var.stop
         if self.background:
-            self._set('pause_resume_key', self.pause_resume)
-            self._set('continue', 1)
             self._set('start', True)
-            self._set('execute_pause', 0)
+            # When the wait or stop item comes in the next cycle of a loop,
+            # this item is prepared while the thread of its last run plays or
+            # records: the signals and the logged keys are still of that run.
+            # The next thread that starts resets them.
+            self._set('reset_key_log', bool(self._get('thread_running', 0)))
+            if not self._get('thread_running', 0):
+                self._set('pause_resume_key', self.pause_resume)
+                self._set('continue', 1)
+                self._set('execute_pause', 0)
             # Not reset when already set: these items may have been prepared
             # before this one (e.g. after a later start item, or outside a loop)
             for role in ('stop', 'wait', 'pause', 'resume'):
@@ -280,8 +288,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         else:
             self._key_log = f'audio_low_latency_{self.kind}'
         self._flags = {'continue': 1, 'execute_pause': 0}
-        self.experiment.var.set(f'{self._key_log}_key_presses', '')
-        self.experiment.var.set(f'{self._key_log}_key_timestamps', '')
+        if not self.background or not self._get('reset_key_log'):
+            self._reset_key_log()
 
         self.kb = Keyboard(self.experiment, timeout=KEY_TIMEOUT)
         self._allowed_responses_pause_resume = self._parse_keys(self.pause_resume, 'Pause/resume')
@@ -291,6 +299,10 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         self._win_keyboard = None
         if self.background and os.name == 'nt' and self._keylist:
             self._win_keyboard = WinKeyboard(self.clock, self._keylist)
+
+    def _reset_key_log(self):
+        self.experiment.var.set(f'{self._key_log}_key_presses', '')
+        self.experiment.var.set(f'{self._key_log}_key_timestamps', '')
 
     def _parse_keys(self, keys, label):
         if keys == '':
@@ -350,8 +362,13 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             # The previous thread was not joined by a wait or stop item (it
             # has ended, the device is unlocked): raise its error
             self._join_thread()
+        if self._get('reset_key_log'):
+            self._set('reset_key_log', False)
+            self._reset_key_log()
         self._started = threading.Event()
-        thread = threading.Thread(target=self._run_thread, args=(target,) + args)
+        # On a copy: this item can be prepared for its next run while the
+        # thread runs (see _init_keys())
+        thread = threading.Thread(target=copy.copy(self)._run_thread, args=(target,) + args)
         self._set('thread', thread)
         self._set('locked', 1)
         self._set('thread_error', None)
@@ -376,7 +393,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # An exception in a thread is only printed: store it, the wait or
         # stop item raises it
         try:
-            target(*args)
+            getattr(self, target)(*args)
         except Exception as e:
             self._show_message(f'Error in background {self._activity}: {e}')
             # Not when the experiment is ending: the display (and with it the
