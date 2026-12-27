@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: a logger that ran after a bg_start item but before its playback or recording had started or ended (e.g. during its delay) logged the time_stimulus_onset_[item_name], time_stimulus_offset_[item_name] and number of underruns or overruns of the previous cycle; when that logger was the first to run, these columns were missing from the whole log file. They are now NA until the playback or recording sets them. A logger after the bg_wait or bg_stop item was and is right
+
 ## [14.2.2] - 2026-12-27
 
 - fixed: when the bg_wait, bg_stop, bg_pause or bg_resume item of a background playback or recording came in the next cycle of a loop (after OpenSesame had prepared the bg_start item for that cycle), the running playback or recording took over the settings of the next one, without a message: it ended at the duration of the next cycle (a sound with a duration of 1000 ms stopped at 500 ms), a pause ended at once instead of at the bg_resume item, the stop and pause/resume keys no longer worked, and audio_low_latency_[kind]_start_key_presses and _key_timestamps were emptied before the logger could log them. A playback or recording now keeps the settings it started with. Experiments with the bg_wait or bg_stop item in the same cycle as the bg_start item were not affected

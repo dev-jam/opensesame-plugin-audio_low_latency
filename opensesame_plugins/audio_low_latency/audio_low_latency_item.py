@@ -70,7 +70,8 @@ Variables for the log file (experiment.var), also for inline scripts:
   mode' in dummy mode; for SoundDevice also wasapi_exclusive ('yes' when
   exclusive mode is used, else 'no').
 - Set by the play, record and start items: time_stimulus_onset_<item name>
-  and time_stimulus_offset_<item name> (not in dummy mode);
+  and time_stimulus_offset_<item name> (not in dummy mode); for the start
+  items 'NA' until the thread sets them, as the underruns or overruns below;
   audio_low_latency_<kind>_key_presses and _key_timestamps, for the start
   items audio_low_latency_<kind>_start_key_presses and _key_timestamps (keys
   and times separated by ';'; named after the items as they were called
@@ -365,6 +366,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         if self._get('reset_key_log'):
             self._set('reset_key_log', False)
             self._reset_key_log()
+        self._clear_log_variables()
         self._started = threading.Event()
         # On a copy: this item can be prepared for its next run while the
         # thread runs (see _init_keys())
@@ -383,6 +385,15 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # period (play) or is about to read it (record), or waits for its
         # delay: so the main thread can't keep it from starting
         self._started.wait()
+
+    def _clear_log_variables(self):
+        """Until the thread sets them, a logger would log the values of the
+        previous cycle, and leave out variables that don't exist when it
+        first runs.
+        """
+        for name in 'onset', 'offset':
+            self.experiment.var.set(f'time_stimulus_{name}_{self.name}', 'NA')
+        self._set_xruns('NA')
 
     def _set_started(self):
         """Lets the start item go on (background items only)."""
