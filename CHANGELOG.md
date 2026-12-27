@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
 ## [14.2.6] - 2026-12-27
 
 - fixed: a recording in WASAPI exclusive mode missed short parts, without an error: measured with opensesame-plugin-audio_direct, which had the same code, 2.7 ms every 0.28 s with 4 periods of 1024 frames (48 kHz, Realtek). It now reads whole packets of the sound card instead of whole periods, so its duration is rounded to those. With 12 or more periods parts are still missing: see the README
