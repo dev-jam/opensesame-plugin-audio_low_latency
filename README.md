@@ -8,6 +8,8 @@ Copyright (C) 2017-2026 Bob Rosbag and contributors
 
 ## About
 
+**For new experiments, use [opensesame-plugin-audio_direct](https://github.com/dev-jam/opensesame-plugin-audio_direct)**: it does the same with fewer items, and `time_[item_name]` is the onset of the sound. This plugin is legacy: it is maintained for existing experiments. Both can be installed.
+
 The main goal of this plugin is to play and record audio with minimal and predictable latencies, for a high accuracy and precision. The init items offer two modules:
 
 - **PyAlsaAudio** uses the Linux ALSA audio system directly; it gave the best results within Python (Linux only).
