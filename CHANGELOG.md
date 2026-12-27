@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [14.2.4] - 2026-12-27
+
+- fixed: a logger that ran after a bg_start item but before its playback or recording had started or ended (e.g. during its delay) logged the time_stimulus_onset_[item_name], time_stimulus_offset_[item_name] and number of underruns or overruns of the previous cycle; when that logger was the first to run, these columns were missing from the whole log file. They are now NA until the playback or recording sets them. A logger after the bg_wait or bg_stop item was and is right
+- fixed: a stop during the delay (the bg_stop item, or a stop key, also of the fg items) only worked after the delay, and then about one period of the sound was still played or recorded. It now ends the item at once, without playing or recording: the onset and offset are NA, a recording is an empty wave file, and the stop delay of a recording is skipped
+
 ## [14.2.2] - 2026-12-27
 
 - fixed: when the bg_wait, bg_stop, bg_pause or bg_resume item of a background playback or recording came in the next cycle of a loop (after OpenSesame had prepared the bg_start item for that cycle), the running playback or recording took over the settings of the next one, without a message: it ended at the duration of the next cycle (a sound with a duration of 1000 ms stopped at 500 ms), a pause ended at once instead of at the bg_resume item, the stop and pause/resume keys no longer worked, and audio_low_latency_[kind]_start_key_presses and _key_timestamps were emptied before the logger could log them. A playback or recording now keeps the settings it started with. Experiments with the bg_wait or bg_stop item in the same cycle as the bg_start item were not affected
@@ -280,7 +285,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.2...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.4...HEAD
+[14.2.4]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.2...14.2.4
 [14.2.2]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.1...14.2.2
 [14.2.1]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.0...14.2.1
 [14.2.0]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.1.0...14.2.0

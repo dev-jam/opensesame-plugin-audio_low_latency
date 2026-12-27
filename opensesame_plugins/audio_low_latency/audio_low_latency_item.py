@@ -70,7 +70,8 @@ Variables for the log file (experiment.var), also for inline scripts:
   mode' in dummy mode; for SoundDevice also wasapi_exclusive ('yes' when
   exclusive mode is used, else 'no').
 - Set by the play, record and start items: time_stimulus_onset_<item name>
-  and time_stimulus_offset_<item name> (not in dummy mode);
+  and time_stimulus_offset_<item name> (not in dummy mode); for the start
+  items 'NA' until the thread sets them, as the underruns or overruns below;
   audio_low_latency_<kind>_key_presses and _key_timestamps, for the start
   items audio_low_latency_<kind>_start_key_presses and _key_timestamps (keys
   and times separated by ';'; named after the items as they were called
@@ -114,7 +115,8 @@ WASAPI = 'Windows WASAPI'
 # Debug tool: 1 prints the time of every period at the end, 2 prints it
 # right away
 TIMESTAMP = 0
-# Seconds between two checks of a paused playback or recording
+# Seconds between two checks of a paused playback or recording, and during
+# the delay before the start
 PAUSE_POLL_TIME = 0.001
 # ms that a key check waits for a key during playback or recording
 KEY_TIMEOUT = 1
@@ -365,6 +367,7 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         if self._get('reset_key_log'):
             self._set('reset_key_log', False)
             self._reset_key_log()
+        self._clear_log_variables()
         self._started = threading.Event()
         # On a copy: this item can be prepared for its next run while the
         # thread runs (see _init_keys())
@@ -383,6 +386,15 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # period (play) or is about to read it (record), or waits for its
         # delay: so the main thread can't keep it from starting
         self._started.wait()
+
+    def _clear_log_variables(self):
+        """Until the thread sets them, a logger would log the values of the
+        previous cycle, and leave out variables that don't exist when it
+        first runs.
+        """
+        for name in 'onset', 'offset':
+            self.experiment.var.set(f'time_stimulus_{name}_{self.name}', 'NA')
+        self._set_xruns('NA')
 
     def _set_started(self):
         """Lets the start item go on (background items only)."""
@@ -424,6 +436,29 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
                     time.sleep(rest - SLEEP_MARGIN)
         else:
             self.clock.sleep(ms)
+
+    def _wait_delay(self, ms):
+        """Waits for the delay before the start; returns False when a stop
+        item or key ended it.
+        """
+        if not self.background and not self._keylist:
+            self._sleep(ms)
+            return True
+        end = time.perf_counter() + ms / 1000
+        while True:
+            rest = end - time.perf_counter()
+            if self._flag('continue') == 0:
+                self._show_message(f'Stopped audio {self._activity} during the delay')
+                self._clear_log_variables()
+                self._set_xruns(0 if self.module == PYALSAAUDIO else 'unknown')
+                return False
+            if rest <= 0:
+                return True
+            if rest > SLEEP_MARGIN:
+                if self._keylist:
+                    # get_key() with a timeout busy-waits (legacy backend)
+                    self._check_keys(timeout=0)
+                time.sleep(min(rest - SLEEP_MARGIN, PAUSE_POLL_TIME))
 
     def _wait_while_paused(self, stream, drop_on_duration=False):
         """Waits until resumed or stopped; returns the pause duration (ms).
