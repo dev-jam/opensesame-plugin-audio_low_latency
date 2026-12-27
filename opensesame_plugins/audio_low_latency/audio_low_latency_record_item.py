@@ -181,7 +181,10 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             if delay_start >= 1:
                 self._show_message(f"Delaying audio recording for {delay_start} ms")
                 self._set_started()
-                self._sleep(delay_start)
+                if not self._wait_delay(delay_start):
+                    # Nothing was recorded: an empty wave file
+                    wav_file.close()
+                    return
                 self._show_message('Delay done')
         self.start_time = self._set_stimulus_onset()
         # Not after the first read, which waits for a whole period

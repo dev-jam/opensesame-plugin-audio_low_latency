@@ -115,7 +115,8 @@ WASAPI = 'Windows WASAPI'
 # Debug tool: 1 prints the time of every period at the end, 2 prints it
 # right away
 TIMESTAMP = 0
-# Seconds between two checks of a paused playback or recording
+# Seconds between two checks of a paused playback or recording, and during
+# the delay before the start
 PAUSE_POLL_TIME = 0.001
 # ms that a key check waits for a key during playback or recording
 KEY_TIMEOUT = 1
@@ -435,6 +436,29 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
                     time.sleep(rest - SLEEP_MARGIN)
         else:
             self.clock.sleep(ms)
+
+    def _wait_delay(self, ms):
+        """Waits for the delay before the start; returns False when a stop
+        item or key ended it.
+        """
+        if not self.background and not self._keylist:
+            self._sleep(ms)
+            return True
+        end = time.perf_counter() + ms / 1000
+        while True:
+            rest = end - time.perf_counter()
+            if self._flag('continue') == 0:
+                self._show_message(f'Stopped audio {self._activity} during the delay')
+                self._clear_log_variables()
+                self._set_xruns(0 if self.module == PYALSAAUDIO else 'unknown')
+                return False
+            if rest <= 0:
+                return True
+            if rest > SLEEP_MARGIN:
+                if self._keylist:
+                    # get_key() with a timeout busy-waits (legacy backend)
+                    self._check_keys(timeout=0)
+                time.sleep(min(rest - SLEEP_MARGIN, PAUSE_POLL_TIME))
 
     def _wait_while_paused(self, stream, drop_on_duration=False):
         """Waits until resumed or stopped; returns the pause duration (ms).

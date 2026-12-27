@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
 - fixed: a logger that ran after a bg_start item but before its playback or recording had started or ended (e.g. during its delay) logged the time_stimulus_onset_[item_name], time_stimulus_offset_[item_name] and number of underruns or overruns of the previous cycle; when that logger was the first to run, these columns were missing from the whole log file. They are now NA until the playback or recording sets them. A logger after the bg_wait or bg_stop item was and is right
+- fixed: a stop during the delay (the bg_stop item, or a stop key, also of the fg items) only worked after the delay, and then about one period of the sound was still played or recorded. It now ends the item at once, without playing or recording: the onset and offset are NA, a recording is an empty wave file, and the stop delay of a recording is skipped
 
 ## [14.2.2] - 2026-12-27
 

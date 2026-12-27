@@ -212,7 +212,11 @@ class AudioLowLatencyPlayItem(AudioLowLatencyStreamItem):
             if delay >= 1:
                 self._show_message(f"Delaying audio playback for {delay} ms")
                 self._set_started()
-                self._sleep(delay)
+                if not self._wait_delay(delay):
+                    self.experiment.var.wait_to_finish = 0
+                    if self.ram_cache == 'no':
+                        wav_file.close()
+                    return
                 self._show_message('Delay done')
         self.start_time = self._set_stimulus_onset()
         self._show_message('Starting audio playback')
