@@ -217,10 +217,14 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             if self.module != PYALSAAUDIO:
                 self._log_portaudio_latency()
             self._set('silence_frames', self._silence_frames())
+            self._set('read_packets', self.kind == 'record' and self.wasapi_exclusive)
+            self._set('packet_buffer_size', self.buffer_size_actual)
             self.experiment.cleanup_functions.append(self.close)
         elif self.dummy_mode == 'yes':
             self._set('device', None)
             self._set('silence_frames', 0)
+            self._set('read_packets', False)
+            self._set('packet_buffer_size', 'unknown')
             self._set_var('soundcard', 'dummy mode')
             self._set_var('period_size_actual', 'dummy mode')
             self._set_var('buffer_size_actual', 'dummy mode')

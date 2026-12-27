@@ -23,6 +23,7 @@ __author__ = "Bob Rosbag"
 __license__ = "GPL-3.0-or-later"
 
 import os
+import time
 import wave
 
 from libopensesame.exceptions import OSException
@@ -31,6 +32,9 @@ from libopensesame.oslogging import oslogger
 
 from .audio_low_latency_item import (AudioLowLatencyStreamItem, PYALSAAUDIO,
                                      SOUNDDEVICE, TIMESTAMP)
+
+# Seconds between two looks for a packet of a WASAPI exclusive stream
+PACKET_POLL_TIME = .001
 
 
 class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
@@ -174,6 +178,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
     def _record(self, stream, wav_file, chunk, delay_start, delay_stop):
         pause_duration = 0
         self.overruns = 0
+        self._first_packet = True
         self.duration_exceeded = False
 
         frames = []
@@ -202,6 +207,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
                 self._check_keys()
             if self._paused():
                 pause_duration += self._wait_while_paused(stream)
+                self._first_packet = True
             if self.duration_check and not self.duration_exceeded:
                 self._check_duration()
             if self._flag('continue') == 0 or self.duration_exceeded:
@@ -241,7 +247,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
         if self.overruns:
             oslogger.warning(f'{self.overruns} buffer overrun(s) during audio recording: '
                              'parts of the recording are missing')
-        self._set_xruns(self.overruns if self.module == PYALSAAUDIO else 'unknown')
+        self._set_xruns(self.overruns if self._counts_xruns() else 'unknown')
         self._show_message('Finished audio recording')
         self._show_message(f"Duration recorded wave file: {self.wav_duration} ms")
 
@@ -286,10 +292,31 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             if l < 0:
                 self.overruns += 1
         elif self.module == SOUNDDEVICE:
-            data = bytes(stream.read(chunk)[0])
+            data = self._read_packet(stream) if self._get('read_packets', False) else bytes(stream.read(chunk)[0])
 
         # save data to file/ram
         if self.ram_cache == 'yes':
             frames.append(data)
         else:
             wav_file.writeframes(data)
+
+    def _read_packet(self, stream):
+        """Waits for the next packet of a WASAPI exclusive stream and returns
+        all of it. After a read that ends inside a packet, PortAudio (19.7.0)
+        keeps the rest in a buffer that can be too small for it, and drops
+        what doesn't fit without an error: with reads of 1024 frames and
+        packets of 672, 128 frames were lost every 13312 frames.
+
+        A full buffer is counted as an overrun: this read came too late, and
+        the sound card had no room for what came in after that. Not at the
+        start or after a pause: nothing was read before that.
+        """
+        while True:
+            frames = stream.read_available
+            if frames:
+                buffer_size = self._get('packet_buffer_size', 'unknown')
+                if not self._first_packet and isinstance(buffer_size, int) and frames >= buffer_size:
+                    self.overruns += 1
+                self._first_packet = False
+                return bytes(stream.read(frames)[0])
+            time.sleep(PACKET_POLL_TIME)
