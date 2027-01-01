@@ -26,6 +26,7 @@ import ctypes
 import math
 import os
 import re
+import struct
 import sys
 from importlib.metadata import PackageNotFoundError, version
 
@@ -77,6 +78,9 @@ SD_ENABLE_ASIO = 'SD_ENABLE_ASIO'
 ASIO = 'ASIO'
 # PortAudio's error code paInvalidSampleRate
 PA_INVALID_SAMPLE_RATE = -9997
+# Windows: the size in bytes and the format tag of a WAVEFORMATEXTENSIBLE
+WAVEFORMATEXTENSIBLE_SIZE = 40
+WAVE_FORMAT_EXTENSIBLE = 0xFFFE
 
 
 class AudioLowLatencyInitItem(AudioLowLatencyItem):
@@ -475,6 +479,57 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             return 'unknown'
         return frames_out.value if self.kind == 'play' else frames_in.value
 
+    def _wasapi_format(self):
+        """Returns the number of channels and the bit depth that the opened
+        SoundDevice stream has in WASAPI, or None (another host API, or not
+        readable).
+        """
+        if sys.platform != 'win32' or self.device_host_api != WASAPI:
+            return None
+        import sounddevice
+
+        # As in _wasapi_buffer_size(); fills in a WAVEFORMATEXTENSIBLE
+        try:
+            get_format = ctypes.CDLL(sounddevice._libname).PaWasapi_GetDeviceCurrentFormat
+            get_format.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int]
+            get_format.restype = ctypes.c_int
+            stream = int(sounddevice._ffi.cast('uintptr_t', self.device._ptr))
+            buffer = ctypes.create_string_buffer(WAVEFORMATEXTENSIBLE_SIZE)
+            size = get_format(stream, buffer, len(buffer), int(self.kind == 'play'))
+        except (AttributeError, OSError) as e:
+            oslogger.warning(f'could not read the WASAPI format: {e}')
+            return None
+        if size != len(buffer):
+            oslogger.warning(f'could not read the WASAPI format: PortAudio returned {size}')
+            return None
+        tag, channels, _, _, _, bits, _, valid_bits = struct.unpack_from('<HHIIHHHH', buffer)
+        # Only the extensible format has the number of bits that are used
+        return channels, valid_bits if tag == WAVE_FORMAT_EXTENSIBLE else bits
+
+    def _check_wasapi_format(self):
+        """Raises an OSException when WASAPI opened the device with another
+        number of channels. PortAudio does that when the device doesn't
+        accept 1 channel, but (19.7.0, pa_win_wasapi.c) converts only for
+        streams with a callback, not for the reading and writing of the
+        items: a sound would play twice as fast with gaps, and a recording
+        would be half as fast with half of it missing.
+        """
+        wasapi_format = self._wasapi_format()
+        if wasapi_format is None:
+            return
+        channels, bits = wasapi_format
+        self._show_message(f'WASAPI format: {channels} channel(s), {bits} bit')
+        if self.wasapi_exclusive and bits < self.bitdepth:
+            oslogger.warning(f'the device doesn\'t support {self.bitdepth} bit in WASAPI exclusive mode: '
+                             f'PortAudio converts to {bits} bit')
+        if channels != self.channels:
+            self.device.close()
+            files = f' and use sound files with {channels} channels' if self.kind == 'play' else ''
+            raise OSException(
+                f'{self.channels} channel(s) not supported: WASAPI uses {channels} channels for this device, '
+                f'which PortAudio can\'t convert the way the items play and record. Set the number of '
+                f'channels to {channels}{files}, or choose host API MME')
+
     def _hw_pcm(self):
         """Returns the card, PCM device and subdevice number of the opened
         device, as in /proc/asound/card<card>/pcm<device><p|c>/sub<subdevice>,
@@ -544,6 +599,7 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             default_samplerate = sounddevice.query_devices(self.device_index)['default_samplerate']
             raise OSException(
                 f'Could not start audio device\n\nMessage: {e}{self._sample_rate_hint(e, default_samplerate)}')
+        self._check_wasapi_format()
 
     def _sample_rate_hint(self, error, default_samplerate):
         """Returns an explanation for a sample rate that WASAPI refuses in

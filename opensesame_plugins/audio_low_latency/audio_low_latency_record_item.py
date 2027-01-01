@@ -35,6 +35,8 @@ from .audio_low_latency_item import (AudioLowLatencyStreamItem, PYALSAAUDIO,
 
 # Seconds between two looks for a packet of a WASAPI exclusive stream
 PACKET_POLL_TIME = .001
+# Seconds without a packet after which the recording ends with an error
+PACKET_TIMEOUT = 5
 
 
 class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
@@ -98,17 +100,10 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
         self.delay_stop = self._check_delay('delay_stop', 'Stop delay')
 
         if self.dummy_mode == 'no':
-            try:
-                self._show_message('\n')
-                self._show_message(f"Creating wave file: {self.filename} ...")
-                self.wav_file = wave.open(self.filename, 'wb')
-                self._show_message('Successfully created wave file...')
-            except Exception as e:
-                raise OSException(f"Could not create wave file\n\nMessage: {e}")
-
-            self.wav_file.setsampwidth(self.samplewidth)
-            self.wav_file.setframerate(self.samplerate)
-            self.wav_file.setnchannels(self.channels)
+            self._show_message('\n')
+            self._show_message(f"Creating wave file: {self.filename} ...")
+            self._check_wave_file()
+            self._show_message('Successfully created wave file...')
 
             self._show_message(f"Period size: {self.period_size} frames")
             self._show_message(f"Period size: {self.data_size} bytes")
@@ -120,6 +115,31 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             self._show_message('Dummy mode enabled, prepare phase')
         self._prepared = True
         self._prepare_round = self._current_prepare_round()
+
+    def _create_wave_file(self):
+        """Opens the wave file; this empties an existing file."""
+        try:
+            wav_file = wave.open(self.filename, 'wb')
+        except Exception as e:
+            raise OSException(f"Could not create wave file\n\nMessage: {e}")
+        wav_file.setsampwidth(self.samplewidth)
+        wav_file.setframerate(self.samplerate)
+        wav_file.setnchannels(self.channels)
+        return wav_file
+
+    def _check_wave_file(self):
+        """Checks in the prepare phase that the file can be written. A new
+        file is made, so that its name is taken; an existing one keeps its
+        recording until this item runs, which may not happen (run if).
+        """
+        if not os.path.exists(self.filename):
+            self._create_wave_file().close()
+            return
+        try:
+            with open(self.filename, 'ab'):
+                pass
+        except OSError as e:
+            raise OSException(f"Could not create wave file\n\nMessage: {e}")
 
     def _current_prepare_round(self):
         """The items in whose prepare phase this prepare happens, with their
@@ -154,6 +174,8 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
 
         if self.dummy_mode == 'no':
             self._wait_until_unlocked()
+            # Before the delay is calculated, which so includes its time
+            wav_file = self._create_wave_file()
 
             if self.delay_start_check:
                 self._show_message(f"Requested audio recording delay: {self.delay_start} ms")
@@ -165,7 +187,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
 
             self._start_keys()
             self._show_message('Initializing audio recording')
-            args = (self.device, self.wav_file, self.period_size, delay_start, self.delay_stop)
+            args = (self.device, wav_file, self.period_size, delay_start, self.delay_stop)
             if self.background:
                 self._start_thread('_record', args)
             else:
@@ -176,12 +198,27 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             self._show_message('Dummy mode enabled, NOT recording audio')
 
     def _record(self, stream, wav_file, chunk, delay_start, delay_stop):
+        frames = []
+        try:
+            self._record_audio(stream, wav_file, chunk, delay_start, delay_stop, frames)
+        except BaseException:
+            # E.g. the device was disconnected, or the experiment was
+            # aborted: keep what was recorded. Without the cache to RAM it
+            # is in the file already
+            try:
+                if frames and not wav_file.getnframes():
+                    wav_file.writeframes(b''.join(frames))
+                wav_file.close()
+            except Exception as e:
+                oslogger.warning(f'could not save the recording: {e}')
+            raise
+
+    def _record_audio(self, stream, wav_file, chunk, delay_start, delay_stop, frames):
         pause_duration = 0
         self.overruns = 0
         self._first_packet = True
         self.duration_exceeded = False
 
-        frames = []
         if self.delay_start_check:
             if delay_start >= 1:
                 self._show_message(f"Delaying audio recording for {delay_start} ms")
@@ -311,6 +348,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
         the sound card had no room for what came in after that. Not at the
         start or after a pause: nothing was read before that.
         """
+        end = time.perf_counter() + PACKET_TIMEOUT
         while True:
             frames = stream.read_available
             if frames:
@@ -319,4 +357,6 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
                     self.overruns += 1
                 self._first_packet = False
                 return bytes(stream.read(frames)[0])
+            if time.perf_counter() > end:
+                raise OSException(f'The sound device gave no audio for {PACKET_TIMEOUT} s')
             time.sleep(PACKET_POLL_TIME)
