@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
 - fixed: with the setting *Cache to RAM*, a recording was lost (an empty file) when the sound device gave an error or the experiment was aborted during it. What was recorded until then is now saved, as without that setting
+- fixed: a recording in WASAPI exclusive mode waited forever, also for its duration and a stop, when the sound device gave no audio. After 5 s it now ends with an error
 
 ## [14.2.6] - 2026-12-27
 

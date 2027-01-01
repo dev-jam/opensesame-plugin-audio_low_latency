@@ -35,6 +35,8 @@ from .audio_low_latency_item import (AudioLowLatencyStreamItem, PYALSAAUDIO,
 
 # Seconds between two looks for a packet of a WASAPI exclusive stream
 PACKET_POLL_TIME = .001
+# Seconds without a packet after which the recording ends with an error
+PACKET_TIMEOUT = 5
 
 
 class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
@@ -326,6 +328,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
         the sound card had no room for what came in after that. Not at the
         start or after a pause: nothing was read before that.
         """
+        end = time.perf_counter() + PACKET_TIMEOUT
         while True:
             frames = stream.read_available
             if frames:
@@ -334,4 +337,6 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
                     self.overruns += 1
                 self._first_packet = False
                 return bytes(stream.read(frames)[0])
+            if time.perf_counter() > end:
+                raise OSException(f'The sound device gave no audio for {PACKET_TIMEOUT} s')
             time.sleep(PACKET_POLL_TIME)
