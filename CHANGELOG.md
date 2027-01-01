@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - added: a warning when a device doesn't support the bit depth in WASAPI exclusive mode and PortAudio converts to a lower one. The README said that such a device can't be opened
 - fixed: a background item with a stop or pause/resume key took key presses away from a keyboard_response that ran at the same time (Linux, backends legacy and xpyriment), and the keyboard_response took the stop key: responses were missing, or the key did nothing. Background items now read only their own keys and leave all of them for the other items, as they did under Windows. So a stop key is now also a response when the keyboard_response allows that key
 - fixed: Escape during a background item with keys was sometimes taken by its thread: after Q the experiment went on, until the wait or stop item. Only the experiment itself reads Escape now
+- fixed: with *Do not overwrite existing files* off, a record item emptied the existing recording in its prepare phase, also when the item was then skipped (run if) or the experiment stopped before it. It now does that right before the recording
 
 ## [14.2.6] - 2026-12-27
 
