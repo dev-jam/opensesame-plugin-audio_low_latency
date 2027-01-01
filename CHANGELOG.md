@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [14.2.7] - 2027-01-01
 
 - fixed: with the setting *Cache to RAM*, a recording was lost (an empty file) when the sound device gave an error or the experiment was aborted during it. What was recorded until then is now saved, as without that setting
 - fixed: a recording in WASAPI exclusive mode waited forever, also for its duration and a stop, when the sound device gave no audio. After 5 s it now ends with an error
@@ -305,7 +305,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.6...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.7...HEAD
+[14.2.7]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.6...14.2.7
 [14.2.6]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.5...14.2.6
 [14.2.5]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.4...14.2.5
 [14.2.4]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.2...14.2.4
