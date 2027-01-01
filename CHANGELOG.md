@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 - fixed: with the setting *Cache to RAM*, a recording was lost (an empty file) when the sound device gave an error or the experiment was aborted during it. What was recorded until then is now saved, as without that setting
 - fixed: a recording in WASAPI exclusive mode waited forever, also for its duration and a stop, when the sound device gave no audio. After 5 s it now ends with an error
+- fixed: with WASAPI and 1 channel, on a device that only accepts 2 channels, a sound played twice as fast with gaps, and a recording was half as fast with half of it missing (read in the code of PortAudio 19.7.0, which doesn't convert 1 channel to 2 for the way the items play and record). Now the init item gives an error: use 2 channels
 
 ## [14.2.6] - 2026-12-27
 
