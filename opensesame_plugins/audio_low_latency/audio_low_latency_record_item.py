@@ -176,12 +176,27 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             self._show_message('Dummy mode enabled, NOT recording audio')
 
     def _record(self, stream, wav_file, chunk, delay_start, delay_stop):
+        frames = []
+        try:
+            self._record_audio(stream, wav_file, chunk, delay_start, delay_stop, frames)
+        except BaseException:
+            # E.g. the device was disconnected, or the experiment was
+            # aborted: keep what was recorded. Without the cache to RAM it
+            # is in the file already
+            try:
+                if frames and not wav_file.getnframes():
+                    wav_file.writeframes(b''.join(frames))
+                wav_file.close()
+            except Exception as e:
+                oslogger.warning(f'could not save the recording: {e}')
+            raise
+
+    def _record_audio(self, stream, wav_file, chunk, delay_start, delay_stop, frames):
         pause_duration = 0
         self.overruns = 0
         self._first_packet = True
         self.duration_exceeded = False
 
-        frames = []
         if self.delay_start_check:
             if delay_start >= 1:
                 self._show_message(f"Delaying audio recording for {delay_start} ms")

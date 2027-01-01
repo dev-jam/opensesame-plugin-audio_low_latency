@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- fixed: with the setting *Cache to RAM*, a recording was lost (an empty file) when the sound device gave an error or the experiment was aborted during it. What was recorded until then is now saved, as without that setting
+
 ## [14.2.6] - 2026-12-27
 
 - fixed: a recording in WASAPI exclusive mode missed short parts, without an error: measured with opensesame-plugin-audio_direct, which had the same code, 2.7 ms every 0.28 s with 4 periods of 1024 frames (48 kHz, Realtek). It now reads whole packets of the sound card instead of whole periods, so its duration is rounded to those. With 12 or more periods parts are still missing: see the README
