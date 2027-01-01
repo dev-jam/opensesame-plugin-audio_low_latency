@@ -519,6 +519,9 @@ class AudioLowLatencyInitItem(AudioLowLatencyItem):
             return
         channels, bits = wasapi_format
         self._show_message(f'WASAPI format: {channels} channel(s), {bits} bit')
+        if self.wasapi_exclusive and bits < self.bitdepth:
+            oslogger.warning(f'the device doesn\'t support {self.bitdepth} bit in WASAPI exclusive mode: '
+                             f'PortAudio converts to {bits} bit')
         if channels != self.channels:
             self.device.close()
             files = f' and use sound files with {channels} channels' if self.kind == 'play' else ''
