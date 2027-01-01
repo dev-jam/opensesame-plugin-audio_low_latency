@@ -101,6 +101,7 @@ from libopensesame.exceptions import OSException
 from libopensesame.oslogging import oslogger
 from openexp.keyboard import Keyboard
 
+from .background_keyboard import background_keyboard
 from .background_timing import end_background_timing, start_background_timing
 from .win_keyboard import WinKeyboard
 
@@ -311,6 +312,11 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         self._win_keyboard = None
         if self.background and os.name == 'nt' and self._keylist:
             self._win_keyboard = WinKeyboard(self.clock, self._keylist)
+        # Elsewhere the thread reads its keys without taking them from the
+        # other items
+        self._background_keyboard = None
+        if self.background and os.name != 'nt' and self._keylist:
+            self._background_keyboard = background_keyboard(self.clock, self._keylist, self.kb)
 
     def _reset_key_log(self):
         self.experiment.var.set(f'{self._key_log}_key_presses', '')
@@ -391,6 +397,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # The thread needs the GIL to write or read in time and to take its
         # timestamps: see background_timing.py
         start_background_timing(self.experiment, f'audio_low_latency_{self.kind}')
+        if self._background_keyboard is not None:
+            self._background_keyboard.start()
         thread.start()
         # The next item starts only when the thread has written the first
         # period (play) or is about to read it (record), or waits for its
@@ -423,6 +431,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
             if self.experiment.running:
                 self._set('thread_error', e)
         finally:
+            if self._background_keyboard is not None:
+                self._background_keyboard.stop()
             # Also after an error before the start
             self._set_started()
             # Only here, at the very end: a next start item starts its thread
@@ -523,6 +533,8 @@ class AudioLowLatencyStreamItem(AudioLowLatencyItem):
         # to a stored key list each time get_key() is called
         if self._win_keyboard is not None:
             key1, time1 = self._win_keyboard.get_key()
+        elif self._background_keyboard is not None:
+            key1, time1 = self._background_keyboard.get_key()
         else:
             # No flush() afterwards: it would discard a key pressed after
             # get_key() looked at the queue

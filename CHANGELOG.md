@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - fixed: a recording in WASAPI exclusive mode waited forever, also for its duration and a stop, when the sound device gave no audio. After 5 s it now ends with an error
 - fixed: with WASAPI and 1 channel, on a device that only accepts 2 channels, a sound played twice as fast with gaps, and a recording was half as fast with half of it missing (read in the code of PortAudio 19.7.0, which doesn't convert 1 channel to 2 for the way the items play and record). Now the init item gives an error: use 2 channels
 - added: a warning when a device doesn't support the bit depth in WASAPI exclusive mode and PortAudio converts to a lower one. The README said that such a device can't be opened
+- fixed: a background item with a stop or pause/resume key took key presses away from a keyboard_response that ran at the same time (Linux, backends legacy and xpyriment), and the keyboard_response took the stop key: responses were missing, or the key did nothing. Background items now read only their own keys and leave all of them for the other items, as they did under Windows. So a stop key is now also a response when the keyboard_response allows that key
+- fixed: Escape during a background item with keys was sometimes taken by its thread: after Q the experiment went on, until the wait or stop item. Only the experiment itself reads Escape now
 
 ## [14.2.6] - 2026-12-27
 
