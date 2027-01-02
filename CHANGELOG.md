@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 
 - fixed: under Windows, a stop or pause/resume key 0-9 of a background item did not respond to the numeric keypad. The README lists the keys that background items support under Windows
+- added: a warning when a variable in the filename of a recording changed after the record item was prepared, e.g. the response of the same trial: the recording then has the old value in its name
 
 ## [14.2.7] - 2027-01-01
 

@@ -51,6 +51,8 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
     _prepared = False
     # _current_prepare_round() of that prepare
     _prepare_round = frozenset()
+    # Whether the warning about a changed filename was given
+    _filename_warned = False
 
     def reset(self):
         self.var.filename = ''
@@ -74,6 +76,7 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
         self.file_exists_action = self.var.file_exists_action
         if self.file_exists_action not in ('yes', 'no'):
             raise OSException(f'Do not overwrite existing files should be yes or no, not {self.file_exists_action}')
+        self._prepared_filename = self.var.filename
         self.filename = self._build_output_file()
         self._check_ram_cache('Cache to RAM')
         self._init_keys()
@@ -157,11 +160,25 @@ class AudioLowLatencyRecordItem(AudioLowLatencyStreamItem):
             f'both times into one file: use a second {self.item_type} item (a '
             f'copy, not a linked copy) with its own name')
 
+    def _check_filename_changed(self):
+        """Warns when a variable in the filename got another value between
+        the prepare phase, where the file is made, and the run phase.
+        """
+        filename = self.var.filename
+        if filename != self._prepared_filename and not self._filename_warned:
+            self._filename_warned = True
+            oslogger.warning(
+                f'`{self.name}` saves this recording as "{self._prepared_filename}", not as "{filename}": an earlier '
+                f'item changed a variable in the filename after `{self.name}` was prepared. OpenSesame prepares all '
+                f'items of a sequence before it runs the first one. Use variables that are set before the sequence '
+                f'starts, or put `{self.name}` in a loop of its own')
+
     def run(self):
         # Prepared once, run twice (e.g. a linked copy elsewhere)
         if not self._prepared:
             self._raise_used_twice()
         self._prepared = False
+        self._check_filename_changed()
         if self.background:
             self._check_stop_wait()
             # The pause and resume items check the keys of the start item
