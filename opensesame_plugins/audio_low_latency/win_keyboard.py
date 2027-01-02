@@ -51,6 +51,9 @@ VIRTUAL_KEYS = {
 VIRTUAL_KEYS.update({chr(c): ord(chr(c).upper()) for c in range(ord('a'), ord('z') + 1)})
 VIRTUAL_KEYS.update({str(d): 0x30 + d for d in range(10)})
 VIRTUAL_KEYS.update({f'f{n}': 0x6F + n for n in range(1, 13)})
+# The digits of the numeric keypad (with Num Lock on) have their own codes;
+# the OpenSesame keyboard gives both the same name
+KEYPAD_KEYS = {str(d): 0x60 + d for d in range(10)}
 
 
 class WinKeyboard:
@@ -69,7 +72,10 @@ class WinKeyboard:
         self._down = {}
 
     def _is_down(self, key):
-        return bool(self._user32.GetAsyncKeyState(VIRTUAL_KEYS[key.lower()]) & KEY_DOWN)
+        state = self._user32.GetAsyncKeyState(VIRTUAL_KEYS[key.lower()])
+        if key in KEYPAD_KEYS:
+            state |= self._user32.GetAsyncKeyState(KEYPAD_KEYS[key])
+        return bool(state & KEY_DOWN)
 
     def flush(self):
         """Keys that are down now are not reported until they go up again."""
