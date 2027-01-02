@@ -1,14 +1,16 @@
 OpenSesame Plugin: Audio Low Latency
 ==========
 
+> **Legacy: use [opensesame-plugin-audio_direct](https://github.com/dev-jam/opensesame-plugin-audio_direct) for new experiments.**
+>
+> This plugin gets fixes for serious bugs until 31 December 2027, and no new features. Existing experiments keep working. Finish a running study with this plugin: the items and the variables in the log file have other names in audio_direct. Both plugins can be installed side by side. See "Moving to audio_direct" below.
+
 *An OpenSesame plugin for playing and recording audio files with low, predictable latency.*  
 
 Copyright (C) 2017-2026 Bob Rosbag and contributors
 
 
 ## About
-
-**For new experiments, use [opensesame-plugin-audio_direct](https://github.com/dev-jam/opensesame-plugin-audio_direct)**: it does the same with fewer items, and `time_[item_name]` is the onset of the sound. This plugin is legacy: it is maintained for existing experiments. Both can be installed.
 
 The main goal of this plugin is to play and record audio with minimal and predictable latencies, for a high accuracy and precision. The init items offer two modules:
 
@@ -109,6 +111,25 @@ Windows (SoundDevice, through PortAudio):
 - ASIO: the plugin makes SoundDevice load its PortAudio library with ASIO (it sets the environment variable SD_ENABLE_ASIO before SoundDevice is imported), so ASIO devices are listed. This doesn't work when SoundDevice was imported before the plugin (e.g. by an inline script) or uses another PortAudio library (e.g. from conda). PortAudio loads every installed ASIO driver when SoundDevice is imported, also when an ASIO device isn't used. The ASIO buffer size is set in the driver's control panel; PortAudio doesn't report the buffer it uses, so the actual sizes are "unknown".
 - DirectSound and WDM-KS devices are not listed: the items play and record with blocking reads and writes, which PortAudio does not support for them (with DirectSound nothing was played or recorded, without an error; WDM-KS devices could not be opened). An experiment with such a device gives an error.
 
+
+
+## Moving to audio_direct
+
+opensesame-plugin-audio_direct does the same with fewer items. It doesn't convert an experiment: replace the items yourself, and use only one of the two plugins in an experiment (an "hw:" device can be opened only once).
+
+| audio_low_latency | audio_direct |
+|---|---|
+| audio_low_latency_play_init | audio_direct_play_init, with the same settings |
+| audio_low_latency_play_fg | audio_direct_play |
+| audio_low_latency_play_bg_start | audio_direct_play with *Run in the background* |
+| audio_low_latency_play_bg_wait, _bg_stop, _bg_pause, _bg_resume | audio_direct_play_control with the action wait, stop, pause or resume |
+| *Delay* of a play item, *Start delay* of a record item | no such setting: the time comes from the item before it, e.g. the duration of a sketchpad (see its README) |
+| time_stimulus_onset_[item_name] | time_[item_name] |
+| time_stimulus_offset_[item_name] | time_end_[item_name] |
+
+The record items change in the same way (audio_direct_record_init, audio_direct_record, audio_direct_record_control). The other variables in the log file start with audio_direct_ instead of audio_low_latency_; see the README of audio_direct for their names.
+
+Measure the timing of the new experiment with your own equipment before you use it.
 
 
 ## Installation

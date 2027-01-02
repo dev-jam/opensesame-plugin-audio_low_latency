@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+- readme and package description: this plugin is legacy. It gets fixes for serious bugs until 31 December 2027; use opensesame-plugin-audio_direct for new experiments. The readme tells which items and variables replace those of this plugin
+
 ## [14.2.8] - 2027-01-02
 
 - fixed: under Windows, a stop or pause/resume key 0-9 of a background item did not respond to the numeric keypad. The README lists the keys that background items support under Windows
