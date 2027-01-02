@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "opensesame-plugin-audio_low_latency"
-version = "14.2.8"
+version = "14.2.9"
 description = "Legacy, use opensesame-plugin-audio_direct for new experiments. OpenSesame plugin for playing and recording audio with low latency"
 authors = ["Bob Rosbag <mail@bobrosbag.nl>"]
 readme = "README.md"
