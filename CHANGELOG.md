@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [14.2.8] - 2027-01-02
 
 - fixed: under Windows, a stop or pause/resume key 0-9 of a background item did not respond to the numeric keypad. The README lists the keys that background items support under Windows
 - added: a warning when a variable in the filename of a recording changed after the record item was prepared, e.g. the response of the same trial: the recording then has the old value in its name
@@ -310,7 +310,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.7...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.8...HEAD
+[14.2.8]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.7...14.2.8
 [14.2.7]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.6...14.2.7
 [14.2.6]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.5...14.2.6
 [14.2.5]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.4...14.2.5
