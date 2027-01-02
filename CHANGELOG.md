@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [14.2.9] - 2027-01-02
+
+- readme and package description: this plugin is legacy. It gets fixes for serious bugs until 31 December 2027; use opensesame-plugin-audio_direct for new experiments. The readme tells which items and variables replace those of this plugin
+
 ## [14.2.8] - 2027-01-02
 
 - fixed: under Windows, a stop or pause/resume key 0-9 of a background item did not respond to the numeric keypad. The README lists the keys that background items support under Windows
@@ -310,7 +314,8 @@ Bug fixes:
 - fixed wav duration bug
 - implemented delay for stopping the audio recording 
 
-[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.8...HEAD
+[Unreleased]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.9...HEAD
+[14.2.9]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.8...14.2.9
 [14.2.8]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.7...14.2.8
 [14.2.7]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.6...14.2.7
 [14.2.6]: https://github.com/dev-jam/opensesame-plugin-audio_low_latency/compare/14.2.5...14.2.6
